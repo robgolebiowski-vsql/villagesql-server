@@ -1,0 +1,75 @@
+# A login for an account that a concurrent login is still provisioning must
+# wait for the provisioning to finish, so that it sees the account's roles.
+#
+# Provisioning creates the account and then grants its roles, as separate
+# statements. A second login that arrives in between finds the account, so it
+# is not a provisioning login and runs nothing of the provisioning itself. In
+# the default role mode it only activates staged roles the account already
+# holds, so it activates none and the session ends up with no roles.
+#
+# Login A (unknown account, plain token) is parked after the CREATE USER and
+# before the GRANT. Login B (same account, roles token) then connects in the
+# background. Expected: B waits for A and activates vsql_role_granted.
+#
+# Today nothing makes B wait: it completes in the gap with CURRENT_ROLE() NONE.
+# The fix is a per-account lock that both provisioning and ordinary logins take.
+
+--source include/villagesql/not_implemented.inc
+
+--source include/have_debug.inc
+--source include/have_debug_sync.inc
+
+call mtr.add_suppression("routing unknown accounts");
+call mtr.add_suppression("VEF auth: role .* is not granted; skipping");
+
+INSTALL EXTENSION vsql_auth_test;
+SET GLOBAL vsql_auth_test.auto_create = ON;
+CREATE ROLE vsql_role_granted;
+CREATE ROLE vsql_role_denied;
+
+--let $out_a = $MYSQLTEST_VARDIR/tmp/auth_provision_gap_a.out
+--let $out_b = $MYSQLTEST_VARDIR/tmp/auth_provision_gap_b.out
+
+--echo # Login A provisions gap_user and parks between CREATE USER and GRANT.
+SET GLOBAL DEBUG = '+d,vef_provision_after_create';
+--exec_in_background $MYSQL --enable_cleartext_plugin --user=gap_user --password=vsql-auth-test-token -N -e "SELECT CURRENT_USER()" > $out_a 2>&1
+SET DEBUG_SYNC = 'now WAIT_FOR vef_provision_created';
+SET GLOBAL DEBUG = '-d,vef_provision_after_create';
+
+--echo # The account exists, but its role is not granted yet.
+SELECT user, host FROM mysql.user WHERE user = 'gap_user';
+SELECT COUNT(*) AS role_edges FROM mysql.role_edges WHERE TO_USER = 'gap_user';
+
+--echo # Login B connects as gap_user while A is parked. Give it time to either
+--echo # finish (no wait) or block on A.
+--exec_in_background $MYSQL --enable_cleartext_plugin --user=gap_user --password=vsql-auth-test-token-roles -N -e "SELECT CURRENT_ROLE()" > $out_b 2>&1
+--let $wait_tenths = 30
+--let $wait_for = $out_b
+--source include/villagesql/wait_for_client_result.inc
+
+--echo # Let A grant the role and finish.
+SET DEBUG_SYNC = 'now SIGNAL vef_provision_continue';
+
+--let $wait_tenths = 300
+--let $wait_for = $out_a
+--source include/villagesql/wait_for_client_result.inc
+--let $wait_for = $out_b
+--source include/villagesql/wait_for_client_result.inc
+
+--echo # A logged in as the account it provisioned.
+--let $print_file = $out_a
+--source include/villagesql/print_client_result.inc
+--echo # B activated the role A granted.
+--let $print_file = $out_b
+--source include/villagesql/print_client_result.inc
+--remove_file $out_a
+--remove_file $out_b
+
+SHOW GRANTS FOR gap_user@'%';
+
+SET DEBUG_SYNC = 'RESET';
+DROP USER gap_user@'%';
+DROP ROLE vsql_role_granted;
+DROP ROLE vsql_role_denied;
+SET GLOBAL vsql_auth_test.auto_create = OFF;
+UNINSTALL EXTENSION vsql_auth_test;

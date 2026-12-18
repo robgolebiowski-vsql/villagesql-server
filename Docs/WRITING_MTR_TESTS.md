@@ -20,6 +20,7 @@ into a new test, so that a change in behavior is a one-file edit.
 | `query_custom_columns.inc`, `query_custom_indexes.inc`, `query_extensions.inc`, `query_hidden_tables.inc` | Dump victionary / extension state in a stable form |
 | `binlog_check_begin.inc` / `binlog_check_end.inc` | Assert what a statement wrote to the binlog |
 | `decode_failure_log_init.inc` / `decode_failure_log_print.inc` | Show only the error-log lines a decode failure produced |
+| `wait_for_client_result.inc` / `print_client_result.inc` | Wait for, then print, the output of a client run with `--exec_in_background`, ignoring the command-line password warning |
 
 Several accept parameters — `install_complex_extension.inc` takes
 `$rpl_server_number` for replication tests, for example. Read the header

@@ -1,0 +1,79 @@
+# Two concurrent SYNC-mode logins for one account, carrying different role
+# claims, must leave the account with one of the two claimed sets.
+#
+# SYNC reconciles in three separate steps: GRANT the claimed roles, read the
+# account's granted roles, REVOKE the unclaimed ones. Two logins that
+# interleave can each revoke what the other just granted, so the account ends
+# up with neither set.
+#
+# Login A (roles token: vsql_role_granted, vsql_role_denied) is parked after
+# its GRANTs. Login B (quoted-role token: vsql_role@weird) then connects in the
+# background. Expected: B waits for A, then replaces A's set with its own, so
+# the account ends up holding exactly vsql_role@weird.
+#
+# Today B runs to completion while A is parked: it grants vsql_role@weird and
+# revokes A's two roles, and then A revokes vsql_role@weird. The account ends
+# up with no roles. The fix is a per-account lock held across the three steps.
+
+--source include/villagesql/not_implemented.inc
+
+--source include/have_debug.inc
+--source include/have_debug_sync.inc
+
+call mtr.add_suppression("VEF auth: role .* is not granted; skipping");
+
+INSTALL EXTENSION vsql_auth_test;
+CREATE USER sync_user IDENTIFIED WITH vsql_auth_test;
+CREATE ROLE vsql_role_granted;
+CREATE ROLE vsql_role_denied;
+CREATE ROLE 'vsql_role@weird';
+SET GLOBAL vsql_auth_test.auto_grant = SYNC;
+
+--let $out_a = $MYSQLTEST_VARDIR/tmp/auth_role_sync_race_a.out
+--let $out_b = $MYSQLTEST_VARDIR/tmp/auth_role_sync_race_b.out
+
+--echo # Login A grants its two roles and parks before reading the granted set.
+SET GLOBAL DEBUG = '+d,vef_role_sync_after_grant';
+--exec_in_background $MYSQL --enable_cleartext_plugin --user=sync_user --password=vsql-auth-test-token-roles -N -e "SELECT CURRENT_ROLE()" > $out_a 2>&1
+SET DEBUG_SYNC = 'now WAIT_FOR vef_role_sync_granted';
+SET GLOBAL DEBUG = '-d,vef_role_sync_after_grant';
+
+--sorted_result
+SELECT FROM_USER, TO_USER FROM mysql.role_edges WHERE TO_USER = 'sync_user';
+
+--echo # Login B connects with a different claim while A is parked. Give it time
+--echo # to either finish (no wait) or block on A.
+--exec_in_background $MYSQL --enable_cleartext_plugin --user=sync_user --password=vsql-auth-test-token-quoted-role -N -e "SELECT CURRENT_ROLE()" > $out_b 2>&1
+--let $wait_tenths = 30
+--let $wait_for = $out_b
+--source include/villagesql/wait_for_client_result.inc
+
+--echo # Let A read the granted set, revoke, and finish.
+SET DEBUG_SYNC = 'now SIGNAL vef_role_sync_continue';
+
+--let $wait_tenths = 300
+--let $wait_for = $out_a
+--source include/villagesql/wait_for_client_result.inc
+--let $wait_for = $out_b
+--source include/villagesql/wait_for_client_result.inc
+
+--echo # A activated its own claim.
+--let $print_file = $out_a
+--source include/villagesql/print_client_result.inc
+--echo # B ran after A and activated its own claim.
+--let $print_file = $out_b
+--source include/villagesql/print_client_result.inc
+--remove_file $out_a
+--remove_file $out_b
+
+--echo # The account holds exactly B's claim.
+--sorted_result
+SELECT FROM_USER, TO_USER FROM mysql.role_edges WHERE TO_USER = 'sync_user';
+
+SET DEBUG_SYNC = 'RESET';
+SET GLOBAL vsql_auth_test.auto_grant = OFF;
+DROP USER sync_user;
+DROP ROLE vsql_role_granted;
+DROP ROLE vsql_role_denied;
+DROP ROLE 'vsql_role@weird';
+UNINSTALL EXTENSION vsql_auth_test;

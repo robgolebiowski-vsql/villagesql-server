@@ -23,6 +23,7 @@
 #include <thread>
 #include <vector>
 
+#include "my_dbug.h"
 #include "my_sys.h"
 #include "mysql/plugin_auth_common.h"
 #include "mysqld_error.h"
@@ -35,6 +36,7 @@
 #include "sql/auth/sql_security_ctx.h"
 #include "sql/auto_thd.h"
 #include "sql/current_thd.h"
+#include "sql/debug_sync.h"
 #include "sql/hostname_cache.h"
 #include "sql/mem_root_array.h"
 #include "sql/statement/ed_connection.h"
@@ -364,6 +366,16 @@ bool run_vef_provision(MPVIO_EXT *mpvio) {
   create.append(method_id.ptr(), method_id.length());
   if (provision_run(create)) return true;  // create failed -> fail the login
 
+  // Tests stop here, after the account exists and before it has its roles:
+  // one parks this login so another login for the account runs in the gap,
+  // the other crashes the server the way a crash between the two steps would.
+  DBUG_EXECUTE_IF("vef_provision_after_create", {
+    const char act[] =
+        "now SIGNAL vef_provision_created WAIT_FOR vef_provision_continue";
+    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+  });
+  DBUG_EXECUTE_IF("vef_provision_crash_after_create", DBUG_SUICIDE(););
+
   for (const char *staged : req->roles) grant_staged_role(staged, account_id);
   return false;
 }
@@ -520,6 +532,14 @@ void maybe_apply_vef_role_grants(MPVIO_EXT *mpvio, const char *acl_user_authid,
   for (const char *staged : state->roles) grant_staged_role(staged, account_id);
 
   if (mode != VEF_AUTH_ROLES_SYNC) return;
+
+  // A test parks this login here, between its GRANTs and its read of the
+  // granted roles, so a concurrent SYNC login for the account runs in between.
+  DBUG_EXECUTE_IF("vef_role_sync_after_grant", {
+    const char act[] =
+        "now SIGNAL vef_role_sync_granted WAIT_FOR vef_role_sync_continue";
+    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+  });
 
   // SYNC additionally makes the staged set authoritative: revoke every granted
   // role the token did not claim (empty claim revokes all) -- the token issuer

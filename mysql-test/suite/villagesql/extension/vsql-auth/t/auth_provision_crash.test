@@ -1,0 +1,55 @@
+# Provisioning that stops after CREATE USER and before the GRANTs must be
+# finished by the account's next login.
+#
+# Provisioning creates the account and then grants its roles, as separate
+# statements. If the server crashes in between, the account exists without its
+# roles. Its next login finds the account, so it is not a provisioning login,
+# and in the default role mode nothing grants the roles. The account stays
+# without them until a DBA grants them by hand.
+#
+# The server is crashed right after the CREATE USER of a provisioning login,
+# then restarted. Expected: the account's next login finishes the provisioning
+# and grants vsql_role_granted.
+#
+# Today the next login grants nothing. The fix is a "provisioning started"
+# marker in a villagesql system table, written before the CREATE USER and
+# removed after the last GRANT; a login for a marked account provisions again.
+
+--source include/villagesql/not_implemented.inc
+
+--source include/have_debug.inc
+
+call mtr.add_suppression("routing unknown accounts");
+# At startup the server loads the accounts before the extensions, so it warns
+# that crash_user's auth method is not loaded, although it is moments later.
+call mtr.add_suppression("The plugin 'vsql_auth_test' used to authenticate user 'crash_user'@'%' is not loaded");
+
+INSTALL EXTENSION vsql_auth_test;
+SET GLOBAL vsql_auth_test.auto_create = ON;
+CREATE ROLE vsql_role_granted;
+
+--let $out = $MYSQLTEST_VARDIR/tmp/auth_provision_crash.out
+
+--echo # Crash a provisioning login between CREATE USER and GRANT
+--source include/expect_crash.inc
+SET GLOBAL DEBUG = '+d,vef_provision_crash_after_create';
+--error 1
+--exec $MYSQL --enable_cleartext_plugin --user=crash_user --password=vsql-auth-test-token -e "SELECT 1" > $out 2>&1
+--remove_file $out
+
+--echo # Restart
+--source include/start_mysqld.inc
+
+--echo # The account survived the crash, without its role.
+SELECT user, host, plugin FROM mysql.user WHERE user = 'crash_user';
+SHOW GRANTS FOR crash_user@'%';
+
+--echo # The next login finishes the provisioning.
+SET GLOBAL vsql_auth_test.auto_create = ON;
+--exec $MYSQL --enable_cleartext_plugin --user=crash_user --password=vsql-auth-test-token -N -e "SELECT CURRENT_USER()"
+SHOW GRANTS FOR crash_user@'%';
+
+DROP USER crash_user@'%';
+DROP ROLE vsql_role_granted;
+SET GLOBAL vsql_auth_test.auto_create = OFF;
+UNINSTALL EXTENSION vsql_auth_test;
