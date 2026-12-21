@@ -1,0 +1,37 @@
+call mtr.add_suppression("VEF auth: role .* is not granted; skipping");
+INSTALL EXTENSION vsql_auth_test;
+CREATE USER sync_user IDENTIFIED WITH vsql_auth_test;
+CREATE ROLE vsql_role_granted;
+CREATE ROLE vsql_role_denied;
+CREATE ROLE 'vsql_role@weird';
+SET GLOBAL vsql_auth_test.auto_grant = SYNC;
+# Login A grants its two roles and parks before reading the granted set.
+SET GLOBAL DEBUG = '+d,vef_role_sync_after_grant';
+SET DEBUG_SYNC = 'now WAIT_FOR vef_role_sync_granted';
+SET GLOBAL DEBUG = '-d,vef_role_sync_after_grant';
+SELECT FROM_USER, TO_USER FROM mysql.role_edges WHERE TO_USER = 'sync_user';
+FROM_USER	TO_USER
+vsql_role_denied	sync_user
+vsql_role_granted	sync_user
+# Login B connects with a different claim while A is parked, and waits
+# for A.
+SET GLOBAL DEBUG = '+d,vef_account_lock_wait';
+SET DEBUG_SYNC = 'now WAIT_FOR vef_account_lock_waiting';
+SET GLOBAL DEBUG = '-d,vef_account_lock_wait';
+# Let A read the granted set, revoke, and finish.
+SET DEBUG_SYNC = 'now SIGNAL vef_role_sync_continue';
+# A activated its own claim.
+`vsql_role_denied`@`%`,`vsql_role_granted`@`%`
+# B ran after A and activated its own claim.
+`vsql_role@weird`@`%`
+# The account holds exactly B's claim.
+SELECT FROM_USER, TO_USER FROM mysql.role_edges WHERE TO_USER = 'sync_user';
+FROM_USER	TO_USER
+vsql_role@weird	sync_user
+SET DEBUG_SYNC = 'RESET';
+SET GLOBAL vsql_auth_test.auto_grant = OFF;
+DROP USER sync_user;
+DROP ROLE vsql_role_granted;
+DROP ROLE vsql_role_denied;
+DROP ROLE 'vsql_role@weird';
+UNINSTALL EXTENSION vsql_auth_test;

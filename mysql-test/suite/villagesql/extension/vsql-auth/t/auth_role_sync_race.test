@@ -11,11 +11,11 @@
 # background. Expected: B waits for A, then replaces A's set with its own, so
 # the account ends up holding exactly vsql_role@weird.
 #
-# Today B runs to completion while A is parked: it grants vsql_role@weird and
-# revokes A's two roles, and then A revokes vsql_role@weird. The account ends
-# up with no roles. The fix is a per-account lock held across the three steps.
-
---source include/villagesql/not_implemented.inc
+# B waits on the account's lock, which every VEF login holds from role
+# reconciliation through role activation. Without that lock B runs to
+# completion while A is parked: it grants vsql_role@weird and revokes A's two
+# roles, and then A revokes vsql_role@weird, so the account ends up with no
+# roles. The wait for vef_account_lock_waiting below then times out.
 
 --source include/have_debug.inc
 --source include/have_debug_sync.inc
@@ -41,12 +41,12 @@ SET GLOBAL DEBUG = '-d,vef_role_sync_after_grant';
 --sorted_result
 SELECT FROM_USER, TO_USER FROM mysql.role_edges WHERE TO_USER = 'sync_user';
 
---echo # Login B connects with a different claim while A is parked. Give it time
---echo # to either finish (no wait) or block on A.
+--echo # Login B connects with a different claim while A is parked, and waits
+--echo # for A.
+SET GLOBAL DEBUG = '+d,vef_account_lock_wait';
 --exec_in_background $MYSQL --enable_cleartext_plugin --user=sync_user --password=vsql-auth-test-token-quoted-role -N -e "SELECT CURRENT_ROLE()" > $out_b 2>&1
---let $wait_tenths = 30
---let $wait_for = $out_b
---source include/villagesql/wait_for_client_result.inc
+SET DEBUG_SYNC = 'now WAIT_FOR vef_account_lock_waiting';
+SET GLOBAL DEBUG = '-d,vef_account_lock_wait';
 
 --echo # Let A read the granted set, revoke, and finish.
 SET DEBUG_SYNC = 'now SIGNAL vef_role_sync_continue';

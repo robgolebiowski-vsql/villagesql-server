@@ -166,6 +166,46 @@ bool run_vef_provision(MPVIO_EXT *mpvio);
 void maybe_apply_vef_role_grants(MPVIO_EXT *mpvio, const char *acl_user_authid,
                                  const char *acl_user_host);
 
+struct VefAccountLockEntry;
+
+// A per-account lock that serializes what VEF logins change on one account.
+// Provisioning runs CREATE USER and then one GRANT per role, and role
+// reconciliation runs GRANT, a read of the granted roles, and REVOKE, each as
+// its own statement. Without this lock a second login for the same account can
+// run between those statements: it can activate roles before provisioning has
+// granted them, or two SYNC logins can revoke each other's roles.
+//
+// Provisioning holds the lock across its statements, and every VEF login holds
+// it across role reconciliation and activation. Each account has its own lock,
+// so logins for different accounts never wait for each other. The lock is held
+// only around server-side work, never while talking to the client.
+//
+// Take it before any ACL cache lock: the GRANT/REVOKE run under it take the ACL
+// cache lock themselves. The wait cannot be interrupted by KILL; the holder
+// only runs a few statements.
+class VefAccountLock {
+ public:
+  VefAccountLock() = default;
+  ~VefAccountLock() { unlock(); }
+  VefAccountLock(const VefAccountLock &) = delete;
+  VefAccountLock &operator=(const VefAccountLock &) = delete;
+
+  // Lock the account `user`@`host`, waiting while another login holds it. A
+  // null `host` means '%'.
+  void lock(const char *user, const char *host);
+
+  // Lock the resolved account of a login, if the login used a VEF auth method;
+  // does nothing for a login through a MySQL auth plugin.
+  void lock_for_login(MPVIO_EXT *mpvio, const char *user, const char *host);
+
+  // Release the lock if this object holds it.
+  void unlock();
+
+ private:
+  VefAccountLockEntry *m_entry = nullptr;
+  std::string m_key;
+};
+
 }  // namespace villagesql::services
 
 #endif  // VILLAGESQL_SERVICES_PREVIEW_AUTH_H

@@ -4352,6 +4352,13 @@ int acl_authenticate(THD *thd, enum_server_command command) {
       assert(mpvio.restrictions);
       sctx->set_master_access(acl_user->access, *(mpvio.restrictions));
       assign_priv_user_host(sctx, const_cast<ACL_USER *>(acl_user));
+      // VillageSQL: for a VEF login, hold the account's lock from role
+      // reconciliation through role activation, so the login neither runs
+      // between another login's provisioning statements nor interleaves its
+      // GRANT/REVOKE with theirs. Taken before the ACL cache lock below.
+      villagesql::services::VefAccountLock vef_account_lock;
+      vef_account_lock.lock_for_login(&mpvio, acl_user->user,
+                                      acl_user->host.get_host());
       // VillageSQL: reconcile the token-staged roles into the account (per the
       // method's roles_mode: grant and/or revoke) here, BEFORE the activation
       // block below takes the ACL cache lock, since this runs DDL on a separate
@@ -4389,6 +4396,7 @@ int acl_authenticate(THD *thd, enum_server_command command) {
 
         acl_cache_lock.unlock();
       }
+      vef_account_lock.unlock();
       sctx->checkout_access_maps();
 
       if (!thd->is_error() &&

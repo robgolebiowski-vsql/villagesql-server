@@ -1,0 +1,42 @@
+call mtr.add_suppression("routing unknown accounts");
+call mtr.add_suppression("VEF auth: role .* is not granted; skipping");
+INSTALL EXTENSION vsql_auth_test;
+SET GLOBAL vsql_auth_test.auto_create = ON;
+CREATE ROLE vsql_role_granted;
+CREATE ROLE vsql_role_denied;
+CREATE USER other_user IDENTIFIED WITH vsql_auth_test;
+GRANT vsql_role_granted TO other_user;
+# Login A provisions gap_user and parks between CREATE USER and GRANT.
+SET GLOBAL DEBUG = '+d,vef_provision_after_create';
+SET DEBUG_SYNC = 'now WAIT_FOR vef_provision_created';
+SET GLOBAL DEBUG = '-d,vef_provision_after_create';
+# The account exists, but its role is not granted yet.
+SELECT user, host FROM mysql.user WHERE user = 'gap_user';
+user	host
+gap_user	%
+SELECT COUNT(*) AS role_edges FROM mysql.role_edges WHERE TO_USER = 'gap_user';
+role_edges
+0
+# A login for another account does not wait for A.
+other_user@%	`vsql_role_granted`@`%`
+# Login B connects as gap_user while A is parked, and waits for A.
+SET GLOBAL DEBUG = '+d,vef_account_lock_wait';
+SET DEBUG_SYNC = 'now WAIT_FOR vef_account_lock_waiting';
+SET GLOBAL DEBUG = '-d,vef_account_lock_wait';
+# Let A grant the role and finish.
+SET DEBUG_SYNC = 'now SIGNAL vef_provision_continue';
+# A logged in as the account it provisioned.
+gap_user@%
+# B activated the role A granted.
+`vsql_role_granted`@`%`
+SHOW GRANTS FOR gap_user@'%';
+Grants for gap_user@%
+GRANT USAGE ON *.* TO `gap_user`@`%`
+GRANT `vsql_role_granted`@`%` TO `gap_user`@`%`
+SET DEBUG_SYNC = 'RESET';
+DROP USER gap_user@'%';
+DROP USER other_user;
+DROP ROLE vsql_role_granted;
+DROP ROLE vsql_role_denied;
+SET GLOBAL vsql_auth_test.auto_create = OFF;
+UNINSTALL EXTENSION vsql_auth_test;

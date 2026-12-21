@@ -11,10 +11,10 @@
 # before the GRANT. Login B (same account, roles token) then connects in the
 # background. Expected: B waits for A and activates vsql_role_granted.
 #
-# Today nothing makes B wait: it completes in the gap with CURRENT_ROLE() NONE.
-# The fix is a per-account lock that both provisioning and ordinary logins take.
-
---source include/villagesql/not_implemented.inc
+# B waits on the account's lock, which provisioning holds from the CREATE USER
+# through the last GRANT and every VEF login takes before activating roles.
+# Without that lock B completes in the gap with CURRENT_ROLE() NONE, and the
+# wait for vef_account_lock_waiting below times out.
 
 --source include/have_debug.inc
 --source include/have_debug_sync.inc
@@ -26,6 +26,8 @@ INSTALL EXTENSION vsql_auth_test;
 SET GLOBAL vsql_auth_test.auto_create = ON;
 CREATE ROLE vsql_role_granted;
 CREATE ROLE vsql_role_denied;
+CREATE USER other_user IDENTIFIED WITH vsql_auth_test;
+GRANT vsql_role_granted TO other_user;
 
 --let $out_a = $MYSQLTEST_VARDIR/tmp/auth_provision_gap_a.out
 --let $out_b = $MYSQLTEST_VARDIR/tmp/auth_provision_gap_b.out
@@ -40,12 +42,14 @@ SET GLOBAL DEBUG = '-d,vef_provision_after_create';
 SELECT user, host FROM mysql.user WHERE user = 'gap_user';
 SELECT COUNT(*) AS role_edges FROM mysql.role_edges WHERE TO_USER = 'gap_user';
 
---echo # Login B connects as gap_user while A is parked. Give it time to either
---echo # finish (no wait) or block on A.
+--echo # A login for another account does not wait for A.
+--exec $MYSQL --enable_cleartext_plugin --user=other_user --password=vsql-auth-test-token-roles -N -e "SELECT CURRENT_USER(), CURRENT_ROLE()" 2>&1 | grep -v "Using a password"
+
+--echo # Login B connects as gap_user while A is parked, and waits for A.
+SET GLOBAL DEBUG = '+d,vef_account_lock_wait';
 --exec_in_background $MYSQL --enable_cleartext_plugin --user=gap_user --password=vsql-auth-test-token-roles -N -e "SELECT CURRENT_ROLE()" > $out_b 2>&1
---let $wait_tenths = 30
---let $wait_for = $out_b
---source include/villagesql/wait_for_client_result.inc
+SET DEBUG_SYNC = 'now WAIT_FOR vef_account_lock_waiting';
+SET GLOBAL DEBUG = '-d,vef_account_lock_wait';
 
 --echo # Let A grant the role and finish.
 SET DEBUG_SYNC = 'now SIGNAL vef_provision_continue';
@@ -69,6 +73,7 @@ SHOW GRANTS FOR gap_user@'%';
 
 SET DEBUG_SYNC = 'RESET';
 DROP USER gap_user@'%';
+DROP USER other_user;
 DROP ROLE vsql_role_granted;
 DROP ROLE vsql_role_denied;
 SET GLOBAL vsql_auth_test.auto_create = OFF;

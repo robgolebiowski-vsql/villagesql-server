@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <map>
 #include <mutex>
 #include <optional>
 #include <thread>
@@ -107,6 +108,14 @@ std::vector<RegisteredMethod> g_methods;
 // spins until this reaches zero, so no extension code runs after on_depopulate
 // returns and the .so becomes safe to dlclose.
 std::atomic<size_t> g_inflight{0};
+
+// The quoted `user`@`host` of an account, as used both in the provisioning and
+// role DDL and as the VefAccountLock key. A null `host` means '%', the host
+// provisioning creates accounts with.
+std::string vef_account_key(const char *user, const char *host) {
+  if (host == nullptr) host = "%";
+  return Auth_id(user, strlen(user), host, strlen(host)).auth_str();
+}
 
 vef_preview_auth_t g_auth_vtable{VEF_PREVIEW_AUTH_ABI_VERSION};
 
@@ -346,17 +355,21 @@ bool run_vef_provision(MPVIO_EXT *mpvio) {
   // super_read_only forbids it, plain read_only permits it (SUPER exempt, by
   // design) -- as does a correctly super_read_only replica.
   //
-  // TODO(villagesql-beta): concurrent logins for the same unknown account race
-  // with no single-flight guard -- CREATE USER IF NOT EXISTS is idempotent, but
-  // the GRANTs are not coordinated. A server-internal provisioning queue with
-  // single-flight dedup would close this before high-concurrency use.
+  // TODO(villagesql-beta): a crash or a failed GRANT after the CREATE USER
+  // leaves the account without its roles, and nothing finishes the
+  // provisioning later: the account's next login is not a provisioning login.
 
   // `account` is handler-supplied (ultimately client-influenced, pre-auth) and
   // this DDL runs under skip_grants (SUPER), so quote it and the method/role
   // names as identifiers -- never concatenate. auth_str / append_identifier
   // backtick-escape, so a crafted name cannot break out.
-  const std::string account_id =
-      Auth_id(req->account, strlen(req->account), "%", 1).auth_str();
+  const std::string account_id = vef_account_key(req->account, nullptr);
+
+  // Hold the account's lock from the CREATE USER through the last GRANT, so no
+  // other login for the account activates or reconciles roles in between.
+  VefAccountLock account_lock;
+  account_lock.lock(req->account, nullptr);
+
   String method_id;
   append_identifier(&method_id, req->method, strlen(req->method));
 
@@ -385,6 +398,62 @@ AuthMethodRef::AuthMethodRef() {
 }
 AuthMethodRef::~AuthMethodRef() {
   g_inflight.fetch_sub(1, std::memory_order_release);
+}
+
+// One account's lock. `users` counts the VefAccountLock objects that hold or
+// wait for `mu`; the entry is removed from g_account_locks when it drops to
+// zero, so the table only holds accounts that logins are working on.
+struct VefAccountLockEntry {
+  std::mutex mu;
+  size_t users = 0;
+};
+
+namespace {
+
+// The per-account locks, keyed by vef_account_key(). g_account_locks_mu guards
+// the table and every entry's `users`, and is held only to find, add or remove
+// an entry, never while waiting for an account's lock. std::map never moves its
+// entries, so a pointer to one stays valid until it is removed.
+std::mutex g_account_locks_mu;
+std::map<std::string, VefAccountLockEntry> g_account_locks;
+
+}  // namespace
+
+void VefAccountLock::lock(const char *user, const char *host) {
+  assert(m_entry == nullptr);
+  m_key = vef_account_key(user, host);
+  {
+    std::lock_guard<std::mutex> guard(g_account_locks_mu);
+    m_entry = &g_account_locks[m_key];
+    ++m_entry->users;
+  }
+  if (m_entry->mu.try_lock()) return;
+
+  // A test waits for this signal to know that a login is blocked behind
+  // another login for the same account.
+  DBUG_EXECUTE_IF("vef_account_lock_wait", {
+    const char act[] = "now SIGNAL vef_account_lock_waiting";
+    assert(!debug_sync_set_action(current_thd, STRING_WITH_LEN(act)));
+  });
+  m_entry->mu.lock();
+}
+
+void VefAccountLock::lock_for_login(MPVIO_EXT *mpvio, const char *user,
+                                    const char *host) {
+  // The seam sets the client plugin name only for a VEF auth method.
+  if (mpvio->vef_auth_info.vef_client_auth_plugin == nullptr) return;
+  if (user == nullptr || user[0] == '\0') return;
+  lock(user, host);
+}
+
+void VefAccountLock::unlock() {
+  if (m_entry == nullptr) return;
+  m_entry->mu.unlock();
+  {
+    std::lock_guard<std::mutex> guard(g_account_locks_mu);
+    if (--m_entry->users == 0) g_account_locks.erase(m_key);
+  }
+  m_entry = nullptr;
 }
 
 bool on_populate_auth(const PopulateContext &ctx, std::string &error_message) {
@@ -523,10 +592,7 @@ void maybe_apply_vef_role_grants(MPVIO_EXT *mpvio, const char *acl_user_authid,
 
   if (acl_user_authid == nullptr || acl_user_authid[0] == '\0') return;
   const std::string account_id =
-      Auth_id(acl_user_authid, strlen(acl_user_authid),
-              acl_user_host != nullptr ? acl_user_host : "%",
-              acl_user_host != nullptr ? strlen(acl_user_host) : 1)
-          .auth_str();
+      vef_account_key(acl_user_authid, acl_user_host);
 
   // GRANT the claimed roles (both GRANT and SYNC do this).
   for (const char *staged : state->roles) grant_staged_role(staged, account_id);
