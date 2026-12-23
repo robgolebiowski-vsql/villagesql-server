@@ -70,6 +70,7 @@ const char *SchemaManager::SP_PARAMS_TABLE_NAME = "custom_sp_params";
 const char *SchemaManager::EXTENSIONS_TABLE_NAME = "extensions";
 const char *SchemaManager::INDEXES_TABLE_NAME = "custom_indexes";
 const char *SchemaManager::INDEX_COLUMNS_TABLE_NAME = "custom_index_columns";
+const char *SchemaManager::PENDING_PROVISIONS_TABLE_NAME = "pending_provisions";
 
 // Define expected structures for all VillageSQL system tables
 namespace {
@@ -300,6 +301,17 @@ static const TABLE_FIELD_TYPE custom_index_columns_fields[] = {
 static const TABLE_FIELD_DEF custom_index_columns_def = {
     6, custom_index_columns_fields};
 
+// Define expected structure for pending_provisions table
+static const TABLE_FIELD_TYPE pending_provisions_fields[] = {
+    {{STRING_WITH_LEN("user")},
+     {STRING_WITH_LEN("varchar(32)")},
+     {STRING_WITH_LEN("utf8mb4")}},
+    {{STRING_WITH_LEN("host")},
+     {STRING_WITH_LEN("varchar(255)")},
+     {STRING_WITH_LEN("utf8mb4")}}};
+static const TABLE_FIELD_DEF pending_provisions_def = {
+    2, pending_provisions_fields};
+
 // List of all VillageSQL tables to validate and mark as hidden.
 static const VillageSQL_table tables_to_check[] = {
     {SchemaManager::PROPERTIES_TABLE_NAME, &properties_def},
@@ -307,7 +319,8 @@ static const VillageSQL_table tables_to_check[] = {
     {SchemaManager::SP_PARAMS_TABLE_NAME, &sp_params_def},
     {SchemaManager::EXTENSIONS_TABLE_NAME, &extensions_def},
     {SchemaManager::INDEXES_TABLE_NAME, &custom_indexes_def},
-    {SchemaManager::INDEX_COLUMNS_TABLE_NAME, &custom_index_columns_def}};
+    {SchemaManager::INDEX_COLUMNS_TABLE_NAME, &custom_index_columns_def},
+    {SchemaManager::PENDING_PROVISIONS_TABLE_NAME, &pending_provisions_def}};
 
 /**
  * Validate all VillageSQL system tables exist and have the correct structure
@@ -398,6 +411,12 @@ bool run_villagesql_version_upgrades(THD *thd, Semver from_version) {
   version_006.from_components(0, 0, 6, from_version.code_base());
   if (from_version < version_006) {
     if (upgrade::upgrade_villagesql_from_0_0_5_to_0_0_6(thd)) return true;
+  }
+  // Upgrade from 0.0.8 to 0.0.9: add the pending_provisions table
+  Semver version_009;
+  version_009.from_components(0, 0, 9, from_version.code_base());
+  if (from_version < version_009) {
+    if (upgrade::upgrade_villagesql_from_0_0_8_to_0_0_9(thd)) return true;
   }
   // Future versions would be added here
 

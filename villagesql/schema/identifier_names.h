@@ -52,6 +52,12 @@ std::string canonical_type_name(const std::string &name);
 // Index names: always case-insensitive like MySQL DD
 std::string canonical_index_name(const std::string &name);
 
+// Account user names: case-sensitive, like mysql.user
+std::string canonical_account_user_name(const std::string &name);
+
+// Account host names: case-insensitive, like mysql.user
+std::string canonical_account_host_name(const std::string &name);
+
 // Equality per MySQL identifier rules. Use these instead of ad-hoc
 // my_strcasecmp calls.
 bool database_names_equal(const std::string &a, const std::string &b);

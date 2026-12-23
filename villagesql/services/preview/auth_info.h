@@ -47,6 +47,9 @@ struct VefAuthInfo {
   bool (*vef_accepts_client_plugin)(const char *offered);
   villagesql::services::VefAuthState *vef_auth_state;
   villagesql::services::VefProvisionRequest *vef_provision_request;
+  // True when the login's account exists but its provisioning never finished
+  // (see maybe_resume_vef_provision()), so this login provisions it again.
+  bool vef_provision_resume;
 };
 
 }  // namespace villagesql::services

@@ -40,13 +40,18 @@
 #include "sql/debug_sync.h"
 #include "sql/hostname_cache.h"
 #include "sql/mem_root_array.h"
+#include "sql/sql_base.h"
+#include "sql/sql_plugin.h"
 #include "sql/statement/ed_connection.h"
 #include "sql/strfunc.h"
+#include "sql/table.h"
 #include "sql/thd_raii.h"
 #include "sql_string.h"
 #include "strmake.h"
 #include "villagesql/include/error.h"
 #include "villagesql/schema/identifier_names.h"
+#include "villagesql/schema/schema_manager.h"
+#include "villagesql/schema/victionary_client.h"
 #include "villagesql/sdk/include/villagesql/abi/preview/auth.h"
 
 // The VEF auth ctx is just the connection's MPVIO_EXT. The extension handler
@@ -259,6 +264,56 @@ static void revoke_staged_role(const std::string &role_id,
   (void)provision_run(revoke);
 }
 
+// Whether `user`@`host` has a row in villagesql.pending_provisions, i.e. its
+// provisioning started and has not finished. A null `host` means '%'.
+static bool has_pending_provision(const char *user, const char *host) {
+  auto &victionary = VictionaryClient::instance();
+  if (!victionary.is_initialized()) return false;
+  const PendingProvisionKey key(user, host != nullptr ? host : "%");
+  auto guard = victionary.get_read_guard();
+  return guard.pending_provisions().get_committed(key.str()) != nullptr;
+}
+
+// Insert (`insert` true) or delete the villagesql.pending_provisions row of
+// `user`@`host`, and commit it, on its own fresh internal THD, as provision_run
+// does for its statements. Like provisioning, the change is not written to the
+// binary log. Returns true on failure (logged).
+static bool write_pending_provision(const char *user, const char *host,
+                                    bool insert) {
+  THD *const conn_thd = current_thd;
+  auto restore_conn_thd =
+      create_scope_guard([conn_thd] { conn_thd->store_globals(); });
+  auto &victionary = VictionaryClient::instance();
+  bool failed = false;
+  {
+    Auto_THD writer;
+    THD *const thd = writer.thd;
+    thd->security_context()->skip_grants();
+    const Disable_binlog_guard disable_binlog(thd);
+    Table_ref table(SchemaManager::VILLAGESQL_SCHEMA_NAME,
+                    SchemaManager::PENDING_PROVISIONS_TABLE_NAME, TL_WRITE);
+    failed = open_and_lock_tables(thd, &table, MYSQL_LOCK_IGNORE_TIMEOUT);
+    if (!failed) {
+      auto guard = victionary.get_write_guard();
+      PendingProvisionKey key(user, host);
+      failed = insert ? guard.pending_provisions().MarkForInsertion(
+                            *thd, PendingProvisionEntry(std::move(key)))
+                      : guard.pending_provisions().MarkForDeletion(
+                            *thd, std::move(key));
+    }
+    if (!failed) failed = victionary.write_all_uncommitted_entries(thd);
+    failed = end_transaction(thd, failed);
+    if (failed) {
+      LogVSQL(WARNING_LEVEL,
+              "auto-create: cannot %s the pending provisioning of '%s'@'%s': "
+              "%s",
+              insert ? "record" : "clear", user, host,
+              thd->is_error() ? thd->get_stmt_da()->message_text() : "");
+    }
+  }  // ~Auto_THD frees its THD; restore_conn_thd then resets current_thd
+  return failed;
+}
+
 void vef_auth_request_provision(vef_auth_ctx_t *ctx, const char *account,
                                 const char *const *roles, uint32_t n_roles) {
   if (account == nullptr || account[0] == '\0') return;
@@ -354,10 +409,6 @@ bool run_vef_provision(MPVIO_EXT *mpvio) {
   // it follows the same read_only policy as any superuser CREATE USER:
   // super_read_only forbids it, plain read_only permits it (SUPER exempt, by
   // design) -- as does a correctly super_read_only replica.
-  //
-  // TODO(villagesql-beta): a crash or a failed GRANT after the CREATE USER
-  // leaves the account without its roles, and nothing finishes the
-  // provisioning later: the account's next login is not a provisioning login.
 
   // `account` is handler-supplied (ultimately client-influenced, pre-auth) and
   // this DDL runs under skip_grants (SUPER), so quote it and the method/role
@@ -369,6 +420,21 @@ bool run_vef_provision(MPVIO_EXT *mpvio) {
   // other login for the account activates or reconciles roles in between.
   VefAccountLock account_lock;
   account_lock.lock(req->account, nullptr);
+
+  // A row in villagesql.pending_provisions marks the provisioning as started
+  // from before the CREATE USER until after the last GRANT. If the server
+  // crashes in between, the row survives, and the account's next login
+  // provisions it again (see maybe_resume_vef_provision()). A GRANT that fails
+  // is logged and skipped, and does not keep the row: retrying it would fail
+  // the same way on every login.
+  //
+  // The row is only read and written under the account's lock. A resuming
+  // login that finds it gone waited for another login that finished the
+  // provisioning, so there is nothing left to do.
+  const bool pending = has_pending_provision(req->account, nullptr);
+  if (mpvio->vef_auth_info.vef_provision_resume && !pending) return false;
+  if (!pending && write_pending_provision(req->account, "%", /*insert=*/true))
+    return true;
 
   String method_id;
   append_identifier(&method_id, req->method, strlen(req->method));
@@ -390,7 +456,39 @@ bool run_vef_provision(MPVIO_EXT *mpvio) {
   DBUG_EXECUTE_IF("vef_provision_crash_after_create", DBUG_SUICIDE(););
 
   for (const char *staged : req->roles) grant_staged_role(staged, account_id);
+
+  // A failure leaves the row, so the next login provisions again, which is
+  // harmless.
+  (void)write_pending_provision(req->account, "%", /*insert=*/false);
   return false;
+}
+
+void forget_pending_provision(const char *user, const char *host) {
+  if (user == nullptr || host == nullptr) return;
+  if (!has_pending_provision(user, host)) return;
+  // Under the account's lock, so a provisioning still running for the account
+  // finishes first and cannot write the row back.
+  VefAccountLock account_lock;
+  account_lock.lock(user, host);
+  if (!has_pending_provision(user, host)) return;
+  (void)write_pending_provision(user, host, /*insert=*/false);
+}
+
+void maybe_resume_vef_provision(MPVIO_EXT *mpvio) {
+  const ACL_USER *acl_user = mpvio->acl_user;
+  if (acl_user == nullptr || acl_user->user == nullptr) return;
+  const char *const user = acl_user->user;
+  const char *const host = acl_user->host.get_host();
+  if (!has_pending_provision(user, host)) return;
+
+  // The row is also there while another login is still provisioning the
+  // account, holding its lock. Wait for that login: a row that is still there
+  // once the lock is free belongs to a provisioning that died.
+  VefAccountLock account_lock;
+  account_lock.lock(user, host);
+  if (!has_pending_provision(user, host)) return;
+  mpvio->acl_user_vef_provision_candidate = true;
+  mpvio->vef_auth_info.vef_provision_resume = true;
 }
 
 AuthMethodRef::AuthMethodRef() {

@@ -1,0 +1,72 @@
+# The record of an unfinished provisioning must not outlive its account.
+#
+# A provisioning that crashes between CREATE USER and GRANT leaves a row in
+# villagesql.pending_provisions, and the account's next login finishes it (see
+# auth_provision_crash). If the account is dropped or renamed first, a DBA may
+# then create a new account of that name by hand. Expected: that account's
+# first login does not provision it, so it gets no roles the DBA did not grant.
+#
+# DROP USER and RENAME USER delete the row of the old account name. Without
+# that, the new account's first login grants vsql_role_granted.
+
+--source include/have_debug.inc
+
+call mtr.add_suppression("routing unknown accounts");
+# At startup the server loads the accounts before the extensions, so it warns
+# that the accounts' auth method is not loaded, although it is moments later.
+call mtr.add_suppression("The plugin 'vsql_auth_test' used to authenticate user '.*'@'%' is not loaded");
+
+INSTALL EXTENSION vsql_auth_test;
+CREATE ROLE vsql_role_granted;
+
+--let $out = $MYSQLTEST_VARDIR/tmp/auth_provision_drop_user.out
+
+--echo # Crash the provisioning of drop_user and of rename_user.
+--let $i = 0
+while ($i < 2) {
+  if ($i == 0) {
+    --let $user = drop_user
+  }
+  if ($i == 1) {
+    --let $user = rename_user
+  }
+  SET GLOBAL vsql_auth_test.auto_create = ON;
+  --source include/expect_crash.inc
+  SET GLOBAL DEBUG = '+d,vef_provision_crash_after_create';
+  --error 1
+  --exec $MYSQL --enable_cleartext_plugin --user=$user --password=vsql-auth-test-token -e "SELECT 1" > $out 2>&1
+  --remove_file $out
+  --source include/start_mysqld.inc
+  --inc $i
+}
+
+--perl
+use strict;
+my $log = "$ENV{MYSQLTEST_VARDIR}/log/mysqld.1.err";
+open(my $fh, '<', $log) or die "Cannot open $log: $!";
+my $last = '';
+while (<$fh>) { $last = $1 if /(Loaded \d+ villagesql\.pending_provisions entries)/; }
+close($fh);
+print "$last\n";
+EOF
+
+--echo # A DBA drops one account and renames the other, then creates new
+--echo # accounts of the old names by hand.
+DROP USER drop_user@'%';
+RENAME USER rename_user@'%' TO renamed_user@'%';
+CREATE USER drop_user IDENTIFIED WITH vsql_auth_test;
+CREATE USER rename_user IDENTIFIED WITH vsql_auth_test;
+
+--echo # Their first logins provision nothing.
+--exec $MYSQL --enable_cleartext_plugin --user=drop_user --password=vsql-auth-test-token -N -e "SELECT CURRENT_USER()" 2>&1 | grep -v "Using a password"
+SHOW GRANTS FOR drop_user@'%';
+--exec $MYSQL --enable_cleartext_plugin --user=rename_user --password=vsql-auth-test-token -N -e "SELECT CURRENT_USER()" 2>&1 | grep -v "Using a password"
+SHOW GRANTS FOR rename_user@'%';
+
+--echo # The renamed account does not resume the provisioning either.
+--exec $MYSQL --enable_cleartext_plugin --user=renamed_user --password=vsql-auth-test-token -N -e "SELECT CURRENT_USER()" 2>&1 | grep -v "Using a password"
+SHOW GRANTS FOR renamed_user@'%';
+
+DROP USER drop_user@'%', rename_user@'%', renamed_user@'%';
+DROP ROLE vsql_role_granted;
+UNINSTALL EXTENSION vsql_auth_test;

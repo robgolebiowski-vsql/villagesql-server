@@ -1,0 +1,32 @@
+call mtr.add_suppression("routing unknown accounts");
+call mtr.add_suppression("The plugin 'vsql_auth_test' used to authenticate user 'crash_user'@'%' is not loaded");
+INSTALL EXTENSION vsql_auth_test;
+SET GLOBAL vsql_auth_test.auto_create = ON;
+CREATE ROLE vsql_role_granted;
+# Crash a provisioning login between CREATE USER and GRANT
+SET GLOBAL DEBUG = '+d,vef_provision_crash_after_create';
+# Restart
+# restart
+# The account survived the crash, without its role, and the restarted
+# server loaded its pending_provisions row.
+SELECT user, host, plugin FROM mysql.user WHERE user = 'crash_user';
+user	host	plugin
+crash_user	%	vsql_auth_test
+SHOW GRANTS FOR crash_user@'%';
+Grants for crash_user@%
+GRANT USAGE ON *.* TO `crash_user`@`%`
+Loaded 1 villagesql.pending_provisions entries
+# The next login finishes the provisioning, with auto_create OFF.
+SELECT @@global.vsql_auth_test.auto_create;
+@@global.vsql_auth_test.auto_create
+0
+crash_user@%	NONE
+SHOW GRANTS FOR crash_user@'%';
+Grants for crash_user@%
+GRANT USAGE ON *.* TO `crash_user`@`%`
+GRANT `vsql_role_granted`@`%` TO `crash_user`@`%`
+# A later login finds nothing to finish.
+crash_user@%	NONE
+DROP USER crash_user@'%';
+DROP ROLE vsql_role_granted;
+UNINSTALL EXTENSION vsql_auth_test;

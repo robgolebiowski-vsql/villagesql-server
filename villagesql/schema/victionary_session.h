@@ -38,6 +38,7 @@
 #include "villagesql/schema/systable/custom_indexes.h"
 #include "villagesql/schema/systable/custom_sp_params.h"
 #include "villagesql/schema/systable/extensions.h"
+#include "villagesql/schema/systable/pending_provisions.h"
 #include "villagesql/schema/systable/properties.h"
 
 namespace villagesql {
@@ -131,7 +132,8 @@ class VictionarySession {
              UncommittedList<FuncDescriptor>, UncommittedList<IndexContext>,
              UncommittedList<IndexEntry>, UncommittedList<IndexColumnEntry>,
              UncommittedList<IndexTypeDescriptor>,
-             UncommittedList<IndexProfileDescriptor>>
+             UncommittedList<IndexProfileDescriptor>,
+             UncommittedList<PendingProvisionEntry>>
       m_uncommitted;
 };
 

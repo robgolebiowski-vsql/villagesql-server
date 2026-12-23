@@ -112,5 +112,20 @@ bool upgrade_villagesql_from_0_0_5_to_0_0_6(THD *thd) {
   return false;
 }
 
+bool upgrade_villagesql_from_0_0_8_to_0_0_9(THD *thd) {
+  // Add the pending_provisions table, as in villagesql_schema.sql.in.
+  LogVSQL(INFORMATION_LEVEL, "Upgrading: adding pending_provisions table");
+  return execute_statement(
+      thd,
+      "CREATE TABLE IF NOT EXISTS villagesql.pending_provisions ("
+      "user VARCHAR(32) NOT NULL COMMENT 'User name of the account', "
+      "host VARCHAR(255) NOT NULL COMMENT 'Host name of the account', "
+      "PRIMARY KEY (user, host)"
+      ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin "
+      "ROW_FORMAT=DYNAMIC STATS_PERSISTENT=0 "
+      "COMMENT='Accounts whose provisioning by a VEF auth login did not "
+      "finish'");
+}
+
 }  // namespace upgrade
 }  // namespace villagesql

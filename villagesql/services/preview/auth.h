@@ -155,6 +155,24 @@ bool maybe_apply_vef_auth_state(MPVIO_EXT *mpvio, Security_context *sctx,
 // should fail the login closed); false if it succeeded or nothing was staged.
 bool run_vef_provision(MPVIO_EXT *mpvio);
 
+// Make a login for an existing account a provisioning login again, when the
+// account's provisioning started and never finished: the server crashed after
+// the CREATE USER and before the last GRANT. The handler then sees
+// account_unknown() and stages the provisioning as for a new account, and
+// run_vef_provision() grants the roles. Call from account resolution, once the
+// login's account is found, and only for an account whose method is not a
+// MySQL auth plugin. Does nothing for an account with no unfinished
+// provisioning. While another login is provisioning the account, waits for it
+// on the account's lock, without holding any other lock.
+void maybe_resume_vef_provision(MPVIO_EXT *mpvio);
+
+// Forget the unfinished provisioning of `user`@`host`, if it has one. Called
+// after DROP USER and RENAME USER commit, for each dropped or old account name:
+// the record must not outlive the account, or a new account of the same name
+// would be provisioned on its first VEF login. Must be called with no ACL
+// cache lock held. A failure is logged and otherwise ignored.
+void forget_pending_provision(const char *user, const char *host);
+
 // Reconcile the token-staged roles with the resolved account's grants,
 // according to the method's live roles_mode (see vef_auth_roles_mode_t): GRANT
 // grants the missing ones, SYNC also revokes every granted role the token did
@@ -176,7 +194,9 @@ struct VefAccountLockEntry;
 // granted them, or two SYNC logins can revoke each other's roles.
 //
 // Provisioning holds the lock across its statements, and every VEF login holds
-// it across role reconciliation and activation. Each account has its own lock,
+// it across role reconciliation and activation. A login for an account with an
+// unfinished provisioning also takes it briefly while resolving the account,
+// to wait for a provisioning still running. Each account has its own lock,
 // so logins for different accounts never wait for each other. The lock is held
 // only around server-side work, never while talking to the client.
 //

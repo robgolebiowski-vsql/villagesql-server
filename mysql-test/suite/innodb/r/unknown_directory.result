@@ -151,6 +151,7 @@ villagesql/custom_indexes	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql
 villagesql/custom_index_columns	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/custom_index_columns.ibd
 villagesql/custom_sp_params	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/custom_sp_params.ibd
 villagesql/extensions	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/extensions.ibd
+villagesql/pending_provisions	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/pending_provisions.ibd
 villagesql/properties	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/properties.ibd
 === information_schema.files ===
 Space_Name	File_Type	Engine	Status	Tablespace_Name	Path
@@ -172,6 +173,7 @@ villagesql/custom_indexes	TABLESPACE	InnoDB	NORMAL	villagesql/custom_indexes	MYS
 villagesql/custom_index_columns	TABLESPACE	InnoDB	NORMAL	villagesql/custom_index_columns	MYSQLD_DATADIR/villagesql/custom_index_columns.ibd
 villagesql/custom_sp_params	TABLESPACE	InnoDB	NORMAL	villagesql/custom_sp_params	MYSQLD_DATADIR/villagesql/custom_sp_params.ibd
 villagesql/extensions	TABLESPACE	InnoDB	NORMAL	villagesql/extensions	MYSQLD_DATADIR/villagesql/extensions.ibd
+villagesql/pending_provisions	TABLESPACE	InnoDB	NORMAL	villagesql/pending_provisions	MYSQLD_DATADIR/villagesql/pending_provisions.ibd
 villagesql/properties	TABLESPACE	InnoDB	NORMAL	villagesql/properties	MYSQLD_DATADIR/villagesql/properties.ibd
 #
 # If implicit tablespaces that exist in unknown locations are
@@ -224,6 +226,7 @@ villagesql/custom_indexes	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql
 villagesql/custom_index_columns	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/custom_index_columns.ibd
 villagesql/custom_sp_params	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/custom_sp_params.ibd
 villagesql/extensions	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/extensions.ibd
+villagesql/pending_provisions	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/pending_provisions.ibd
 villagesql/properties	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/properties.ibd
 === information_schema.files ===
 Space_Name	File_Type	Engine	Status	Tablespace_Name	Path
@@ -245,6 +248,7 @@ villagesql/custom_indexes	TABLESPACE	InnoDB	NORMAL	villagesql/custom_indexes	MYS
 villagesql/custom_index_columns	TABLESPACE	InnoDB	NORMAL	villagesql/custom_index_columns	MYSQLD_DATADIR/villagesql/custom_index_columns.ibd
 villagesql/custom_sp_params	TABLESPACE	InnoDB	NORMAL	villagesql/custom_sp_params	MYSQLD_DATADIR/villagesql/custom_sp_params.ibd
 villagesql/extensions	TABLESPACE	InnoDB	NORMAL	villagesql/extensions	MYSQLD_DATADIR/villagesql/extensions.ibd
+villagesql/pending_provisions	TABLESPACE	InnoDB	NORMAL	villagesql/pending_provisions	MYSQLD_DATADIR/villagesql/pending_provisions.ibd
 villagesql/properties	TABLESPACE	InnoDB	NORMAL	villagesql/properties	MYSQLD_DATADIR/villagesql/properties.ibd
 #
 # EXCHANGE PARTITION does not recreate tablespaces, so files in unknown
@@ -309,6 +313,7 @@ villagesql/custom_indexes	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql
 villagesql/custom_index_columns	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/custom_index_columns.ibd
 villagesql/custom_sp_params	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/custom_sp_params.ibd
 villagesql/extensions	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/extensions.ibd
+villagesql/pending_provisions	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/pending_provisions.ibd
 villagesql/properties	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/properties.ibd
 === information_schema.files ===
 Space_Name	File_Type	Engine	Status	Tablespace_Name	Path
@@ -330,6 +335,7 @@ villagesql/custom_indexes	TABLESPACE	InnoDB	NORMAL	villagesql/custom_indexes	MYS
 villagesql/custom_index_columns	TABLESPACE	InnoDB	NORMAL	villagesql/custom_index_columns	MYSQLD_DATADIR/villagesql/custom_index_columns.ibd
 villagesql/custom_sp_params	TABLESPACE	InnoDB	NORMAL	villagesql/custom_sp_params	MYSQLD_DATADIR/villagesql/custom_sp_params.ibd
 villagesql/extensions	TABLESPACE	InnoDB	NORMAL	villagesql/extensions	MYSQLD_DATADIR/villagesql/extensions.ibd
+villagesql/pending_provisions	TABLESPACE	InnoDB	NORMAL	villagesql/pending_provisions	MYSQLD_DATADIR/villagesql/pending_provisions.ibd
 villagesql/properties	TABLESPACE	InnoDB	NORMAL	villagesql/properties	MYSQLD_DATADIR/villagesql/properties.ibd
 TRUNCATE TABLE t2;
 Warnings:
@@ -365,6 +371,7 @@ villagesql/custom_indexes	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql
 villagesql/custom_index_columns	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/custom_index_columns.ibd
 villagesql/custom_sp_params	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/custom_sp_params.ibd
 villagesql/extensions	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/extensions.ibd
+villagesql/pending_provisions	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/pending_provisions.ibd
 villagesql/properties	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/properties.ibd
 === information_schema.files ===
 Space_Name	File_Type	Engine	Status	Tablespace_Name	Path
@@ -386,6 +393,7 @@ villagesql/custom_indexes	TABLESPACE	InnoDB	NORMAL	villagesql/custom_indexes	MYS
 villagesql/custom_index_columns	TABLESPACE	InnoDB	NORMAL	villagesql/custom_index_columns	MYSQLD_DATADIR/villagesql/custom_index_columns.ibd
 villagesql/custom_sp_params	TABLESPACE	InnoDB	NORMAL	villagesql/custom_sp_params	MYSQLD_DATADIR/villagesql/custom_sp_params.ibd
 villagesql/extensions	TABLESPACE	InnoDB	NORMAL	villagesql/extensions	MYSQLD_DATADIR/villagesql/extensions.ibd
+villagesql/pending_provisions	TABLESPACE	InnoDB	NORMAL	villagesql/pending_provisions	MYSQLD_DATADIR/villagesql/pending_provisions.ibd
 villagesql/properties	TABLESPACE	InnoDB	NORMAL	villagesql/properties	MYSQLD_DATADIR/villagesql/properties.ibd
 ALTER TABLE tsp1 EXCHANGE PARTITION s4 WITH TABLE t2;
 SHOW WARNINGS;
@@ -430,6 +438,7 @@ villagesql/custom_indexes	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql
 villagesql/custom_index_columns	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/custom_index_columns.ibd
 villagesql/custom_sp_params	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/custom_sp_params.ibd
 villagesql/extensions	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/extensions.ibd
+villagesql/pending_provisions	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/pending_provisions.ibd
 villagesql/properties	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/properties.ibd
 === information_schema.files ===
 Space_Name	File_Type	Engine	Status	Tablespace_Name	Path
@@ -451,6 +460,7 @@ villagesql/custom_indexes	TABLESPACE	InnoDB	NORMAL	villagesql/custom_indexes	MYS
 villagesql/custom_index_columns	TABLESPACE	InnoDB	NORMAL	villagesql/custom_index_columns	MYSQLD_DATADIR/villagesql/custom_index_columns.ibd
 villagesql/custom_sp_params	TABLESPACE	InnoDB	NORMAL	villagesql/custom_sp_params	MYSQLD_DATADIR/villagesql/custom_sp_params.ibd
 villagesql/extensions	TABLESPACE	InnoDB	NORMAL	villagesql/extensions	MYSQLD_DATADIR/villagesql/extensions.ibd
+villagesql/pending_provisions	TABLESPACE	InnoDB	NORMAL	villagesql/pending_provisions	MYSQLD_DATADIR/villagesql/pending_provisions.ibd
 villagesql/properties	TABLESPACE	InnoDB	NORMAL	villagesql/properties	MYSQLD_DATADIR/villagesql/properties.ibd
 #
 # RENAME TABLE does not recreate tablespaces, so files in unknown
@@ -561,6 +571,7 @@ villagesql/custom_indexes	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql
 villagesql/custom_index_columns	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/custom_index_columns.ibd
 villagesql/custom_sp_params	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/custom_sp_params.ibd
 villagesql/extensions	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/extensions.ibd
+villagesql/pending_provisions	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/pending_provisions.ibd
 villagesql/properties	Single	DEFAULT	0	1	1	Dynamic	MYSQLD_DATADIR/villagesql/properties.ibd
 === information_schema.files ===
 Space_Name	File_Type	Engine	Status	Tablespace_Name	Path
@@ -582,6 +593,7 @@ villagesql/custom_indexes	TABLESPACE	InnoDB	NORMAL	villagesql/custom_indexes	MYS
 villagesql/custom_index_columns	TABLESPACE	InnoDB	NORMAL	villagesql/custom_index_columns	MYSQLD_DATADIR/villagesql/custom_index_columns.ibd
 villagesql/custom_sp_params	TABLESPACE	InnoDB	NORMAL	villagesql/custom_sp_params	MYSQLD_DATADIR/villagesql/custom_sp_params.ibd
 villagesql/extensions	TABLESPACE	InnoDB	NORMAL	villagesql/extensions	MYSQLD_DATADIR/villagesql/extensions.ibd
+villagesql/pending_provisions	TABLESPACE	InnoDB	NORMAL	villagesql/pending_provisions	MYSQLD_DATADIR/villagesql/pending_provisions.ibd
 villagesql/properties	TABLESPACE	InnoDB	NORMAL	villagesql/properties	MYSQLD_DATADIR/villagesql/properties.ibd
 #
 # Validate the messages that should have been put into the error log.

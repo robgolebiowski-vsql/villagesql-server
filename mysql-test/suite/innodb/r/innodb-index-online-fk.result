@@ -141,6 +141,7 @@ villagesql/custom_columns
 villagesql/custom_sp_params
 villagesql/custom_indexes
 villagesql/custom_index_columns
+villagesql/pending_provisions
 villagesql/properties
 mtr/test_suppressions
 mtr/asserted_test_suppressions
@@ -343,6 +344,7 @@ villagesql/custom_columns
 villagesql/custom_sp_params
 villagesql/custom_indexes
 villagesql/custom_index_columns
+villagesql/pending_provisions
 villagesql/properties
 mtr/test_suppressions
 mtr/asserted_test_suppressions
@@ -374,6 +376,7 @@ villagesql/custom_columns
 villagesql/custom_sp_params
 villagesql/custom_indexes
 villagesql/custom_index_columns
+villagesql/pending_provisions
 villagesql/properties
 mtr/test_suppressions
 mtr/asserted_test_suppressions
@@ -416,6 +419,7 @@ villagesql/custom_columns
 villagesql/custom_sp_params
 villagesql/custom_indexes
 villagesql/custom_index_columns
+villagesql/pending_provisions
 villagesql/properties
 mtr/test_suppressions
 mtr/asserted_test_suppressions
@@ -458,6 +462,7 @@ villagesql/custom_columns
 villagesql/custom_sp_params
 villagesql/custom_indexes
 villagesql/custom_index_columns
+villagesql/pending_provisions
 villagesql/properties
 mtr/test_suppressions
 mtr/asserted_test_suppressions

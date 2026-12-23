@@ -2421,6 +2421,11 @@ static bool find_mpvio_user(THD *thd, MPVIO_EXT *mpvio) {
     maybe_route_decoy_to_vef_auth(mpvio, decoy);
     mpvio->acl_user = decoy;
     mpvio->acl_user_plugin = mpvio->acl_user->plugin;
+  } else if (!plugin_is_ready(mpvio->acl_user->plugin,
+                              MYSQL_AUTHENTICATION_PLUGIN)) {
+    // VillageSQL: finish a VEF provisioning of this account that never
+    // finished.
+    villagesql::services::maybe_resume_vef_provision(mpvio);
   }
 
   if (!Cached_authentication_plugins::compare_plugin(

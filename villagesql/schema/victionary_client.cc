@@ -384,7 +384,8 @@ VictionaryClient::Savepoint VictionaryReadView::savepoint_all_tables(
           .custom_index_columns = custom_index_columns().savepoint(session),
           .index_type_descriptors = index_type_descriptors().savepoint(session),
           .index_profile_descriptors =
-              index_profile_descriptors().savepoint(session)};
+              index_profile_descriptors().savepoint(session),
+          .pending_provisions = pending_provisions().savepoint(session)};
 }
 
 void VictionaryWriteGuard::rollback_all_tables_to(
@@ -407,6 +408,7 @@ void VictionaryWriteGuard::rollback_all_tables_to(
                                        savepoint.index_type_descriptors);
   index_profile_descriptors().rollback_to(session,
                                           savepoint.index_profile_descriptors);
+  pending_provisions().rollback_to(session, savepoint.pending_provisions);
 }
 
 bool VictionaryClient::write_all_uncommitted_entries(THD *thd) {
@@ -466,6 +468,11 @@ bool VictionaryClient::write_all_uncommitted_entries(THD *thd) {
           SchemaManager::INDEX_COLUMNS_TABLE_NAME)) {
     error = true;
   }
+  if (guard.pending_provisions().write_uncommitted_to_table(
+          thd, SchemaManager::VILLAGESQL_SCHEMA_NAME,
+          SchemaManager::PENDING_PROVISIONS_TABLE_NAME)) {
+    error = true;
+  }
 
   // Errors are already set by write_uncommitted_to_table and TableTraits
   // functions
@@ -497,6 +504,11 @@ bool VictionaryClient::reload_all_tables(THD *thd) {
   if (writer.replace_with_empty(&VictionarySnapshot::m_extensions)
           .reload_from_table(thd, SchemaManager::VILLAGESQL_SCHEMA_NAME,
                              SchemaManager::EXTENSIONS_TABLE_NAME)) {
+    error = true;
+  }
+  if (writer.replace_with_empty(&VictionarySnapshot::m_pending_provisions)
+          .reload_from_table(thd, SchemaManager::VILLAGESQL_SCHEMA_NAME,
+                             SchemaManager::PENDING_PROVISIONS_TABLE_NAME)) {
     error = true;
   }
   if (reload_ddl_tables_locked(thd, writer)) {

@@ -325,6 +325,7 @@ InnoDB	villagesql/custom_index_columns
 InnoDB	villagesql/custom_indexes
 InnoDB	villagesql/custom_sp_params
 InnoDB	villagesql/extensions
+InnoDB	villagesql/pending_provisions
 InnoDB	villagesql/properties
 DROP TABLE tab3;
 DROP TABLE tab4;

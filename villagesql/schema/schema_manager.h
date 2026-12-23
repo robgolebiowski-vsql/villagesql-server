@@ -39,6 +39,7 @@ class SchemaManager {
   static const char *EXTENSIONS_TABLE_NAME;
   static const char *INDEXES_TABLE_NAME;
   static const char *INDEX_COLUMNS_TABLE_NAME;
+  static const char *PENDING_PROVISIONS_TABLE_NAME;
 
   // Maximum length of a name (extension name, type name, etc.) as stored in
   // the schema (matches the VARCHAR(64) columns in the system tables).

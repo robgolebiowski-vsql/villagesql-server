@@ -67,6 +67,7 @@ LOWER(path)
 ./villagesql/custom_index_columns.ibd
 ./villagesql/custom_sp_params.ibd
 ./villagesql/extensions.ibd
+./villagesql/pending_provisions.ibd
 ./villagesql/properties.ibd
 SHOW CREATE TABLE t1;
 Table	Create Table
@@ -115,6 +116,7 @@ LOWER(path)
 ./villagesql/custom_index_columns.ibd
 ./villagesql/custom_sp_params.ibd
 ./villagesql/extensions.ibd
+./villagesql/pending_provisions.ibd
 ./villagesql/properties.ibd
 SHOW CREATE TABLE t1;
 Table	Create Table
@@ -222,6 +224,7 @@ LOWER(path)
 ./villagesql/custom_index_columns.ibd
 ./villagesql/custom_sp_params.ibd
 ./villagesql/extensions.ibd
+./villagesql/pending_provisions.ibd
 ./villagesql/properties.ibd
 SHOW CREATE TABLE t1;
 Table	Create Table
@@ -262,6 +265,7 @@ LOWER(path)
 ./villagesql/custom_index_columns.ibd
 ./villagesql/custom_sp_params.ibd
 ./villagesql/extensions.ibd
+./villagesql/pending_provisions.ibd
 ./villagesql/properties.ibd
 SELECT MAX(id) AS `Expect 6` FROM t1;
 Expect 6
@@ -304,6 +308,7 @@ LOWER(path)
 ./villagesql/custom_index_columns.ibd
 ./villagesql/custom_sp_params.ibd
 ./villagesql/extensions.ibd
+./villagesql/pending_provisions.ibd
 ./villagesql/properties.ibd
 ALTER TABLE t1 ALGORITHM = INPLACE, DROP PARTITION p0;
 SELECT LOWER(path) FROM information_schema.innodb_tablespaces AS `t`, information_schema.innodb_datafiles AS `df`
@@ -327,6 +332,7 @@ LOWER(path)
 ./villagesql/custom_index_columns.ibd
 ./villagesql/custom_sp_params.ibd
 ./villagesql/extensions.ibd
+./villagesql/pending_provisions.ibd
 ./villagesql/properties.ibd
 SHOW CREATE TABLE t1;
 Table	Create Table
@@ -377,6 +383,7 @@ LOWER(path)
 ./villagesql/custom_index_columns.ibd
 ./villagesql/custom_sp_params.ibd
 ./villagesql/extensions.ibd
+./villagesql/pending_provisions.ibd
 ./villagesql/properties.ibd
 SHOW CREATE TABLE t1;
 Table	Create Table
@@ -441,6 +448,7 @@ LOWER(path)
 ./villagesql/custom_index_columns.ibd
 ./villagesql/custom_sp_params.ibd
 ./villagesql/extensions.ibd
+./villagesql/pending_provisions.ibd
 ./villagesql/properties.ibd
 SHOW CREATE TABLE t1;
 Table	Create Table
@@ -484,6 +492,7 @@ LOWER(path)
 ./villagesql/custom_index_columns.ibd
 ./villagesql/custom_sp_params.ibd
 ./villagesql/extensions.ibd
+./villagesql/pending_provisions.ibd
 ./villagesql/properties.ibd
 SHOW CREATE TABLE t1;
 Table	Create Table
@@ -562,6 +571,7 @@ LOWER(path)
 ./villagesql/custom_index_columns.ibd
 ./villagesql/custom_sp_params.ibd
 ./villagesql/extensions.ibd
+./villagesql/pending_provisions.ibd
 ./villagesql/properties.ibd
 SHOW CREATE TABLE t1;
 Table	Create Table
@@ -609,6 +619,7 @@ LOWER(path)
 ./villagesql/custom_index_columns.ibd
 ./villagesql/custom_sp_params.ibd
 ./villagesql/extensions.ibd
+./villagesql/pending_provisions.ibd
 ./villagesql/properties.ibd
 # restart
 SHOW CREATE TABLE t1;
@@ -696,6 +707,7 @@ LOWER(path)
 ./villagesql/custom_index_columns.ibd
 ./villagesql/custom_sp_params.ibd
 ./villagesql/extensions.ibd
+./villagesql/pending_provisions.ibd
 ./villagesql/properties.ibd
 SHOW CREATE TABLE t1;
 Table	Create Table
@@ -761,6 +773,7 @@ LOWER(path)
 ./villagesql/custom_index_columns.ibd
 ./villagesql/custom_sp_params.ibd
 ./villagesql/extensions.ibd
+./villagesql/pending_provisions.ibd
 ./villagesql/properties.ibd
 SHOW CREATE TABLE t1;
 Table	Create Table
@@ -831,6 +844,7 @@ LOWER(path)
 ./villagesql/custom_index_columns.ibd
 ./villagesql/custom_sp_params.ibd
 ./villagesql/extensions.ibd
+./villagesql/pending_provisions.ibd
 ./villagesql/properties.ibd
 SHOW CREATE TABLE t1;
 Table	Create Table
@@ -932,6 +946,7 @@ LOWER(path)
 ./villagesql/custom_index_columns.ibd
 ./villagesql/custom_sp_params.ibd
 ./villagesql/extensions.ibd
+./villagesql/pending_provisions.ibd
 ./villagesql/properties.ibd
 SHOW CREATE TABLE tp;
 Table	Create Table
@@ -987,6 +1002,7 @@ LOWER(path)
 ./villagesql/custom_index_columns.ibd
 ./villagesql/custom_sp_params.ibd
 ./villagesql/extensions.ibd
+./villagesql/pending_provisions.ibd
 ./villagesql/properties.ibd
 SHOW CREATE TABLE tp;
 Table	Create Table
@@ -1109,6 +1125,7 @@ LOWER(path)
 ./villagesql/custom_index_columns.ibd
 ./villagesql/custom_sp_params.ibd
 ./villagesql/extensions.ibd
+./villagesql/pending_provisions.ibd
 ./villagesql/properties.ibd
 SHOW CREATE TABLE t1;
 Table	Create Table
@@ -1186,6 +1203,7 @@ LOWER(path)
 ./villagesql/custom_index_columns.ibd
 ./villagesql/custom_sp_params.ibd
 ./villagesql/extensions.ibd
+./villagesql/pending_provisions.ibd
 ./villagesql/properties.ibd
 SHOW CREATE TABLE t1;
 Table	Create Table
@@ -1266,6 +1284,7 @@ LOWER(path)
 ./villagesql/custom_index_columns.ibd
 ./villagesql/custom_sp_params.ibd
 ./villagesql/extensions.ibd
+./villagesql/pending_provisions.ibd
 ./villagesql/properties.ibd
 SHOW CREATE TABLE t1;
 Table	Create Table
@@ -1317,6 +1336,7 @@ LOWER(path)
 ./villagesql/custom_index_columns.ibd
 ./villagesql/custom_sp_params.ibd
 ./villagesql/extensions.ibd
+./villagesql/pending_provisions.ibd
 ./villagesql/properties.ibd
 SHOW CREATE TABLE t1;
 Table	Create Table

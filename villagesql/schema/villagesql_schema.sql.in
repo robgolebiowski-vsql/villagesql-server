@@ -100,6 +100,16 @@ CREATE TABLE IF NOT EXISTS villagesql.custom_index_columns (
 ROW_FORMAT=DYNAMIC STATS_PERSISTENT=0
 COMMENT='Per-column profile bindings for VillageSQL custom indexes';
 
+-- Accounts whose provisioning by a VEF auth login started and did not finish.
+-- The column sizes match mysql.user.
+CREATE TABLE IF NOT EXISTS villagesql.pending_provisions (
+  user VARCHAR(32) NOT NULL COMMENT 'User name of the account',
+  host VARCHAR(255) NOT NULL COMMENT 'Host name of the account',
+  PRIMARY KEY (user, host)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+ROW_FORMAT=DYNAMIC STATS_PERSISTENT=0
+COMMENT='Accounts whose provisioning by a VEF auth login did not finish';
+
 -- Store VillageSQL system properties (version, configuration, etc.)
 -- NOTE: THIS MUST BE THE FINAL TABLE IN THIS FILE!
 -- Reason: we detect a partial install by seeing the schema exists but

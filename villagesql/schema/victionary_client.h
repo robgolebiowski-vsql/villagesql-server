@@ -54,6 +54,7 @@
 #include "villagesql/schema/systable/custom_indexes.h"
 #include "villagesql/schema/systable/custom_sp_params.h"
 #include "villagesql/schema/systable/extensions.h"
+#include "villagesql/schema/systable/pending_provisions.h"
 #include "villagesql/schema/systable/properties.h"
 #include "villagesql/schema/util.h"
 #include "villagesql/schema/victionary_session.h"
@@ -803,6 +804,9 @@ class VictionarySnapshot {
       const {
     return *m_index_profile_descriptors;
   }
+  const SystemTableMap<PendingProvisionEntry> &pending_provisions() const {
+    return *m_pending_provisions;
+  }
 
   // The victionary generation (see VictionaryGeneration()) that the entries
   // of this snapshot belong to.
@@ -836,8 +840,9 @@ class VictionarySnapshot {
         m_index_type_descriptors(
             std::make_shared<ExtensionObjectMap<IndexTypeDescriptor>>(lock)),
         m_index_profile_descriptors(
-            std::make_shared<ExtensionObjectMap<IndexProfileDescriptor>>(
-                lock)) {}
+            std::make_shared<ExtensionObjectMap<IndexProfileDescriptor>>(lock)),
+        m_pending_provisions(
+            std::make_shared<SystemTableMap<PendingProvisionEntry>>(lock)) {}
 
   // The start of the next snapshot: it shares every map with this one.
   VictionarySnapshot(const VictionarySnapshot &) = default;
@@ -859,6 +864,7 @@ class VictionarySnapshot {
     fn(&VictionarySnapshot::m_custom_index_columns);
     fn(&VictionarySnapshot::m_index_type_descriptors);
     fn(&VictionarySnapshot::m_index_profile_descriptors);
+    fn(&VictionarySnapshot::m_pending_provisions);
   }
 
   MapPtr<SystemTableMap<PropertyEntry>> m_properties;
@@ -875,6 +881,7 @@ class VictionarySnapshot {
   MapPtr<ExtensionObjectMap<IndexTypeDescriptor>> m_index_type_descriptors;
   MapPtr<ExtensionObjectMap<IndexProfileDescriptor>>
       m_index_profile_descriptors;
+  MapPtr<SystemTableMap<PendingProvisionEntry>> m_pending_provisions;
 
   // Set by the writer when it publishes the snapshot.
   uint64_t m_generation{VictionaryGeneration()};
@@ -972,6 +979,7 @@ class VictionaryClient {
         index_type_descriptors;
     ExtensionObjectMap<IndexProfileDescriptor>::SavepointPosition
         index_profile_descriptors;
+    SystemTableMap<PendingProvisionEntry>::SavepointPosition pending_provisions;
   };
 
   // Write all uncommitted entries to their backing system tables
@@ -1220,6 +1228,9 @@ class VictionaryReadView {
   }
   const SystemTableMap<IndexColumnEntry> &custom_index_columns() const {
     return m_snapshot->custom_index_columns();
+  }
+  const SystemTableMap<PendingProvisionEntry> &pending_provisions() const {
+    return m_snapshot->pending_provisions();
   }
 
   // The victionary generation of the entries this view reads. See

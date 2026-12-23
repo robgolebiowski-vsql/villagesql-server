@@ -3225,6 +3225,14 @@ bool mysql_drop_user(THD *thd, List<LEX_USER> &list, bool if_exists,
   /* Notify storage engines */
   if (!result) {
     acl_notify_htons(thd, SQLCOM_DROP_USER, &list);
+    // VillageSQL: a dropped account's unfinished VEF provisioning must not
+    // carry over to a later account of the same name.
+    List_iterator<LEX_USER> dropped_list(list);
+    while ((tmp_user_name = dropped_list++)) {
+      if ((user_name = get_current_user(thd, tmp_user_name)))
+        villagesql::services::forget_pending_provision(user_name->user.str,
+                                                       user_name->host.str);
+    }
   }
 
   thd->variables.sql_mode = old_sql_mode;
@@ -3429,6 +3437,17 @@ bool mysql_rename_user(THD *thd, List<LEX_USER> &list) {
   /* Notify storage engines */
   if (!result) {
     acl_notify_htons(thd, SQLCOM_RENAME_USER, &list);
+    // VillageSQL: the old name's unfinished VEF provisioning must not carry
+    // over to a later account of that name. The renamed account does not
+    // resume it either: its logins authenticate a different user.
+    List_iterator<LEX_USER> renamed_list(list);
+    LEX_USER *renamed_from;
+    while ((renamed_from = renamed_list++)) {
+      renamed_list++;  // skip the new name
+      if ((renamed_from = get_current_user(thd, renamed_from)))
+        villagesql::services::forget_pending_provision(renamed_from->user.str,
+                                                       renamed_from->host.str);
+    }
   }
 
   return result;

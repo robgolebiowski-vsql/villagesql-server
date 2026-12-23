@@ -61,6 +61,14 @@ std::string canonical_index_name(const std::string &name) {
   return casedn(&my_charset_utf8mb3_tolower_ci, name);
 }
 
+std::string canonical_account_user_name(const std::string &name) {
+  return name;
+}
+
+std::string canonical_account_host_name(const std::string &name) {
+  return casedn(system_charset_info, name);
+}
+
 bool database_names_equal(const std::string &a, const std::string &b) {
   return canonical_database_name(a) == canonical_database_name(b);
 }

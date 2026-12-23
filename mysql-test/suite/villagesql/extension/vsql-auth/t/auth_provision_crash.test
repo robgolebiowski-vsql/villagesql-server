@@ -11,11 +11,11 @@
 # then restarted. Expected: the account's next login finishes the provisioning
 # and grants vsql_role_granted.
 #
-# Today the next login grants nothing. The fix is a "provisioning started"
-# marker in a villagesql system table, written before the CREATE USER and
-# removed after the last GRANT; a login for a marked account provisions again.
-
---source include/villagesql/not_implemented.inc
+# Provisioning records the account in villagesql.pending_provisions before the
+# CREATE USER and removes it after the last GRANT. The row survives the crash,
+# and a login for an account that has one provisions it again. That login does
+# not need auto_create: the account exists, so it is not routed as unknown.
+# Without the row the next login grants nothing.
 
 --source include/have_debug.inc
 
@@ -40,16 +40,28 @@ SET GLOBAL DEBUG = '+d,vef_provision_crash_after_create';
 --echo # Restart
 --source include/start_mysqld.inc
 
---echo # The account survived the crash, without its role.
+--echo # The account survived the crash, without its role, and the restarted
+--echo # server loaded its pending_provisions row.
 SELECT user, host, plugin FROM mysql.user WHERE user = 'crash_user';
 SHOW GRANTS FOR crash_user@'%';
+--perl
+use strict;
+my $log = "$ENV{MYSQLTEST_VARDIR}/log/mysqld.1.err";
+open(my $fh, '<', $log) or die "Cannot open $log: $!";
+my $last = '';
+while (<$fh>) { $last = $1 if /(Loaded \d+ villagesql\.pending_provisions entries)/; }
+close($fh);
+print "$last\n";
+EOF
 
---echo # The next login finishes the provisioning.
-SET GLOBAL vsql_auth_test.auto_create = ON;
---exec $MYSQL --enable_cleartext_plugin --user=crash_user --password=vsql-auth-test-token -N -e "SELECT CURRENT_USER()"
+--echo # The next login finishes the provisioning, with auto_create OFF.
+SELECT @@global.vsql_auth_test.auto_create;
+--exec $MYSQL --enable_cleartext_plugin --user=crash_user --password=vsql-auth-test-token -N -e "SELECT CURRENT_USER(), CURRENT_ROLE()" 2>&1 | grep -v "Using a password"
 SHOW GRANTS FOR crash_user@'%';
+
+--echo # A later login finds nothing to finish.
+--exec $MYSQL --enable_cleartext_plugin --user=crash_user --password=vsql-auth-test-token -N -e "SELECT CURRENT_USER(), CURRENT_ROLE()" 2>&1 | grep -v "Using a password"
 
 DROP USER crash_user@'%';
 DROP ROLE vsql_role_granted;
-SET GLOBAL vsql_auth_test.auto_create = OFF;
 UNINSTALL EXTENSION vsql_auth_test;
